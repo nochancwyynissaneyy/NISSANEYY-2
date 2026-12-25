@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS AI Assistant</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at center, #10283b, #020810 75%);
+  color: #00eaff;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.container {
+  width: 100%;
+  max-width: 750px;
+  text-align: center;
+  border: 1px solid #00cfff55;
+  padding: 30px 20px;
+  border-radius: 20px;
+  background: #061421dd;
+  box-shadow: 0 0 35px #00bfff22;
+}
+
+h1 {
+  font-size: 45px;
+  letter-spacing: 10px;
+  text-shadow: 0 0 20px #00eaff;
+}
+
+.subtitle {
+  color: #7899ae;
+  margin: 12px 0 25px;
+}
+
+.orb {
+  width: 190px;
+  height: 190px;
+  border: 3px solid #00eaff;
+  border-radius: 50%;
+  margin: 25px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #087c9a, #031522 70%);
+  box-shadow: 0 0 20px #00dfff, inset 0 0 25px #00dfff;
+  transition: .3s;
+}
+
+.orb.listening {
+  animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 15px #00eaff;
+    transform: scale(1);
+  }
+  to {
+    box-shadow: 0 0 55px #00eaff;
+    transform: scale(1.06);
+  }
+}
+
+.orb span {
+  font-size: 55px;
+}
+
+.status {
+  margin: 20px;
+  color: #8edfff;
+  min-height: 22px;
+}
+
+button {
+  background: transparent;
+  border: 1px solid #00eaff;
+  color: #00eaff;
+  padding: 13px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 5px;
+  font-size: 14px;
+  transition: .2s;
+}
+
+button:hover {
+  background: #00eaff;
+  color: #00101c;
+  box-shadow: 0 0 15px #00eaff;
+}
+
+input {
+  width: 70%;
+  padding: 14px;
+  margin-top: 20px;
+  border-radius: 8px;
+  border: 1px solid #00eaff;
+  background: #06101c;
+  color: white;
+  outline: none;
+}
+
+.chat {
+  text-align: left;
+  height: 190px;
+  overflow-y: auto;
+  margin-top: 25px;
+  padding: 15px;
+  background: #020b14;
+  border: 1px solid #16485c;
+  border-radius: 10px;
+  line-height: 1.6;
+}
+
+.chat p {
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  color: #ffffff;
+}
+
+.jarvis {
+  color: #00eaff;
+}
+
+.footer {
+  color: #54768a;
+  font-size: 12px;
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>J.A.R.V.I.S</h1>
+
+  <p class="subtitle">
+    JUST A RATHER VERY INTELLIGENT SYSTEM
+  </p>
+
+  <div class="orb" id="orb">
+    <span>◉</span>
+  </div>
+
+  <h3 id="status">SYSTEM ONLINE</h3>
+  <p class="status" id="info">
+    Hello Sir. I am ready for your command.
+  </p>
+
+  <button onclick="startListening()">
+    🎙 ACTIVATE VOICE
+  </button>
+
+  <button onclick="stopSpeaking()">
+    🔇 STOP VOICE
+  </button>
+
+  <div>
+    <input
+      id="command"
+      type="text"
+      placeholder="Type your command here..."
+      onkeydown="if(event.key==='Enter') sendCommand()"
+    >
+    <button onclick="sendCommand()">SEND</button>
+  </div>
+
+  <div class="chat" id="chat">
+    <p class="jarvis">
+      JARVIS: Systems initialized. Awaiting instructions, Sir.
+    </p>
+  </div>
+
+  <p class="footer">
+    JARVIS AI SYSTEM | VERSION 1.0
+  </p>
+
+</div>
+
+<script>
+
+const statusText = document.getElementById("status");
+const info = document.getElementById("info");
+const orb = document.getElementById("orb");
+const chat = document.getElementById("chat");
+
+let recognition;
+let listening = false;
+
+function addMessage(sender, message, className) {
+  const p = document.createElement("p");
+  const label = document.createElement("strong");
+  label.textContent = sender + ": ";
+  p.className = className;
+  p.appendChild(label);
+  p.appendChild(document.createTextNode(message));
+  chat.appendChild(p);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function speak(message) {
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(message);
+  speech.lang = "en-US";
+  speech.rate = 0.95;
+  speech.pitch = 0.9;
+
+  speech.onstart = () => {
+    statusText.textContent = "JARVIS SPEAKING";
+  };
+
+  speech.onend = () => {
+    statusText.textContent = listening
+      ? "LISTENING..."
+      : "SYSTEM ONLINE";
+  };
+
+  speechSynthesis.speak(speech);
+
+  addMessage("JARVIS", message, "jarvis");
+}
+
+function startListening() {
+
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    speak("Sorry Sir. Voice recognition is not supported in this browser. Please try Google Chrome.");
+    return;
+  }
+
+  if (listening) return;
+
+  recognition = new SpeechRecognition();
+
+  recognition.lang = "en-US";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+    statusText.textContent = "LISTENING...";
+    info.textContent = "I am listening, Sir...";
+    orb.classList.add("listening");
+  };
+
+  recognition.onresult = (event) => {
+    const command = event.results[0][0].transcript;
+    document.getElementById("command").value = command;
+    processCommand(command);
+  };
+
+  recognition.onerror = (event) => {
+    info.textContent = "Voice error: " + event.error;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    orb.classList.remove("listening");
+    statusText.textContent = "SYSTEM ONLINE";
+  };
+
+  recognition.start();
+}
+
+function stopSpeaking() {
+  speechSynthesis.cancel();
+  info.textContent = "Voice stopped.";
+  statusText.textContent = "SYSTEM ONLINE";
+}
+
+function sendCommand() {
+  const input = document.getElementById("command");
+  const command = input.value.trim();
+
+  if (!command) return;
+
+  input.value = "";
+  processCommand(command);
+}
+
+function processCommand(command) {
+
+  command = command.toLowerCase().trim();
+
+  addMessage("YOU", command, "user");
+
+  info.textContent = "Processing your command...";
+
+  if (command.includes("hello") ||
+      command.includes("hey jarvis") ||
+      command.includes("hi jarvis")) {
+
+    speak("Hello Sir. How can I help you today?");
+  }
+
+  else if (command.includes("your name")) {
+    speak("My name is JARVIS, your personal AI assistant.");
+  }
+
+  else if (command.includes("time")) {
+    speak("The current time is " +
+      new Date().toLocaleTimeString());
+  }
+
+  else if (command.includes("date")) {
+    speak("Today's date is " +
+      new Date().toDateString());
+  }
+
+  else if (command.includes("open youtube")) {
+    speak("Opening YouTube, Sir.");
+    window.open("https://www.youtube.com", "_blank");
+  }
+
+  else if (command.includes("open google")) {
+    speak("Opening Google, Sir.");
+    window.open("https://www.google.com", "_blank");
+  }
+
+  else if (command.includes("open Google play")) {
+    speak("Opening GitHub.");
+    window.open("https://googleplay.com", "_blank");
+  }
+
+  else if (command.includes("search")) {
+    const query = command.replace("search", "").trim();
+
+    if (query) {
+      speak("Searching Google for " + query);
+      window.open(
+        "https://www.google.com/search?q=" +
+        encodeURIComponent(query),
+        "_blank"
+      );
+    } else {
+      speak("What should I search for, Sir?");
+    }
+  }
+
+  else if (command.includes("who are you")) {
+    speak("I am JARVIS, your virtual assistant. I am here to help you.");
+  }
+
+  else if (command.includes("thank you")) {
+    speak("Always a pleasure to help you, Sir.");
+  }
+
+  else if (command.includes("stop")) {
+    speak("Standing by, Sir.");
+  }
+
+  else if (command.includes("help")) {
+    speak("You can ask me for the time, date, open YouTube, open Google, open GitHub, or search the internet.");
+  }
+
+  else {
+    speak("Sorry Sir. I do not understand that command yet. Try saying help.");
+  }
+
+  info.textContent = "Ready for your next command.";
+}
+
+// Initial greeting
+window.addEventListener("load", () => {
+  statusText.textContent = "SYSTEM ONLINE";
+});
+
+</script>
+
+</body>
+</html>
